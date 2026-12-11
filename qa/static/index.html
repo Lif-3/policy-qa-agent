@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Policy Q&amp;A</title>
+<style>
+  body { margin:0; font:15px/1.55 system-ui,sans-serif; background:#f7f7f5; color:#1d1d1b; }
+  main { max-width:720px; margin:0 auto; padding:28px 16px; } h1 { font-size:22px; margin:0 0 4px; }
+  .sub, .muted { color:#6b6b66; } form { display:flex; gap:8px; margin:18px 0; }
+  input { flex:1; font:inherit; padding:10px; border:1px solid #d6d6d0; border-radius:8px; }
+  button { font:inherit; padding:10px 16px; border-radius:8px; border:0; background:#1d1d1b; color:#fff; cursor:pointer; }
+  .card { background:#fff; border:1px solid #e4e4e0; border-radius:10px; padding:16px; }
+  blockquote { margin:8px 0 0; padding:6px 10px; border-left:3px solid #d6d6d0; color:#45453f; font-size:14px; }
+  .chips button { background:#fff; color:#1d1d1b; border:1px solid #d6d6d0; margin:0 6px 6px 0; padding:6px 10px; font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Policy Q&amp;A</h1>
+  <p class="sub">Answers come only from the company policies, with the sections they rely on. If the policies don't cover it, it says so and tells you who to ask.</p>
+  <form id="f"><input id="q" placeholder="How many sick days do I get?" autocomplete="off"><button>Ask</button></form>
+  <div class="chips" id="chips"></div>
+  <div id="out"></div>
+</main>
+<script>
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const examples = ["How many sick days do I get?", "What is the hotel limit per night?", "Who approves a 3,000 USD expense?", "What is the dress code?"];
+document.getElementById("chips").innerHTML = examples.map((e) => `<button type="button">${esc(e)}</button>`).join("");
+document.querySelectorAll(".chips button").forEach((b) => b.onclick = () => { q.value = b.textContent; ask(); });
+document.getElementById("f").onsubmit = (e) => { e.preventDefault(); ask(); };
+async function ask() {
+  const out = document.getElementById("out");
+  out.innerHTML = `<p class="muted">Looking it up…</p>`;
+  const r = await fetch("/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question: q.value})});
+  const a = await r.json();
+  if (!r.ok) { out.innerHTML = `<div class="card">${esc(a.detail)}</div>`; return; }
+  out.innerHTML = `<div class="card"><div>${esc(a.answer)}</div>` +
+    (a.escalate_to ? `<p class="muted">Ask ${esc(a.escalate_to)}.</p>` : "") +
+    a.citations.map((c) => `<blockquote><strong>${esc(c.doc)} › ${esc(c.section)}</strong><br>${esc(c.quote)}</blockquote>`).join("") +
+    `<p class="muted">${esc(a.answerer)} · ${a.latency_ms} ms</p></div>`;
+}
+</script>
+</body>
+</html>
